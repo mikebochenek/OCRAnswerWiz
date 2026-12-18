@@ -3,15 +3,14 @@ package com.example.myapplication_answering.api
 import android.util.Log
 import com.example.myapplication_answering.BuildConfig
 import com.google.ai.client.generativeai.GenerativeModel
-import com.google.ai.client.generativeai.type.content
 
-class GeminiService {
+open class GeminiService {
     private val generativeModel = GenerativeModel(
         modelName = "gemini-3.5-flash-lite",
         apiKey = BuildConfig.GEMINI_API_KEY
     )
 
-    suspend fun getAnswer(question: String, options: List<String>): Result<String> {
+    open suspend fun getAnswer(question: String, options: List<String>): Result<String> {
         return try {
             val prompt = if (options.isNotEmpty()) {
                 "Question: $question\nOptions:\n${options.joinToString("\n")}\n\nPlease provide the correct answer, indicate if it's the 1st, 2nd, 3rd, or 4th option, and also a brief explanation."
@@ -27,6 +26,7 @@ class GeminiService {
             Log.d("GeminiService", "Answer text: $answerText")
             Result.success(answerText)
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             Log.e("GeminiService", "Error calling Gemini API. Message: ${e.message}", e)
             Result.failure(handleGeminiException(e))
         }

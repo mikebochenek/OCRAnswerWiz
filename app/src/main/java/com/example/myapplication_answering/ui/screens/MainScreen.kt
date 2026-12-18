@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AddAPhoto
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Crop
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PhotoLibrary
@@ -48,7 +49,6 @@ import com.canhub.cropper.CropImageView
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 import java.text.SimpleDateFormat
@@ -61,6 +61,8 @@ fun MainScreen(viewModel: MainViewModel) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val imageUri by viewModel.imageUri.collectAsStateWithLifecycle()
     val answerCount by viewModel.answerCount.collectAsStateWithLifecycle()
+    val elapsedSeconds by viewModel.elapsedTimeSeconds.collectAsStateWithLifecycle()
+    val averageResponseTime by viewModel.averageResponseTime.collectAsStateWithLifecycle()
 
     val navigator = rememberListDetailPaneScaffoldNavigator<Nothing>()
 
@@ -157,7 +159,10 @@ fun MainScreen(viewModel: MainViewModel) {
                             .padding(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        AppStatusCard(answerCount = answerCount)
+                        AppStatusCard(
+                            answerCount = answerCount,
+                            averageResponseTime = averageResponseTime
+                        )
                         Spacer(modifier = Modifier.height(16.dp))
 
                         if (imageUri != null) {
@@ -242,6 +247,52 @@ fun MainScreen(viewModel: MainViewModel) {
                                 CircularProgressIndicator()
                             }
                             is MainViewModel.UiState.Success -> {
+                                if (state.geminiAnswer == null) {
+                                    Card(
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(bottom = 16.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(16.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    CircularProgressIndicator(
+                                                        modifier = Modifier.size(18.dp),
+                                                        strokeWidth = 2.dp
+                                                    )
+                                                    Spacer(modifier = Modifier.width(8.dp))
+                                                    Text(
+                                                        text = "Gemini is thinking...",
+                                                        style = MaterialTheme.typography.titleSmall
+                                                    )
+                                                }
+                                                Spacer(modifier = Modifier.height(4.dp))
+                                                Text(
+                                                    text = "Elapsed time: ${elapsedSeconds}s",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                            OutlinedButton(
+                                                onClick = { viewModel.cancelGeminiRequest() },
+                                                colors = ButtonDefaults.outlinedButtonColors(
+                                                    contentColor = MaterialTheme.colorScheme.error
+                                                )
+                                            ) {
+                                                Text("Cancel")
+                                            }
+                                        }
+                                    }
+                                }
                                 ResultContent(state.result)
                             }
                             is MainViewModel.UiState.Error -> {
@@ -315,7 +366,10 @@ fun MainScreen(viewModel: MainViewModel) {
                                         onRetry = { viewModel.retry() }
                                     )
                                 } else {
-                                    GeminiThinkingContent()
+                                    GeminiThinkingContent(
+                                        elapsedSeconds = elapsedSeconds,
+                                        onCancel = { viewModel.cancelGeminiRequest() }
+                                    )
                                 }
                             }
                             is MainViewModel.UiState.Error -> {
@@ -418,16 +472,10 @@ fun GeminiAnswerContent(
 }
 
 @Composable
-fun GeminiThinkingContent() {
-    var seconds by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(1000)
-            seconds++
-        }
-    }
-
+fun GeminiThinkingContent(
+    elapsedSeconds: Long,
+    onCancel: () -> Unit
+) {
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
@@ -444,10 +492,21 @@ fun GeminiThinkingContent() {
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Elapsed time: ${seconds}s",
+                text = "Elapsed time: ${elapsedSeconds}s",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Spacer(modifier = Modifier.height(16.dp))
+            OutlinedButton(
+                onClick = onCancel,
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error
+                )
+            ) {
+                Icon(Icons.Rounded.Close, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Cancel Request")
+            }
         }
     }
 }
@@ -464,7 +523,11 @@ private fun createTempImageUri(context: android.content.Context): Uri {
 }
 
 @Composable
-fun AppStatusCard(answerCount: Int, modifier: Modifier = Modifier) {
+fun AppStatusCard(
+    answerCount: Int,
+    averageResponseTime: String,
+    modifier: Modifier = Modifier
+) {
     OutlinedCard(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.outlinedCardColors(
@@ -504,6 +567,22 @@ fun AppStatusCard(answerCount: Int, modifier: Modifier = Modifier) {
                 Text(
                     text = "$answerCount",
                     style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Avg Response Time:",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = averageResponseTime,
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
             }

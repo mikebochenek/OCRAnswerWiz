@@ -8,10 +8,10 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import android.util.Log
 import kotlinx.coroutines.tasks.await
 
-class TextRecognitionService(private val context: Context) {
-    private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+open class TextRecognitionService(private val context: Context) {
+    private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
-    suspend fun extractText(uri: Uri): Result<String> {
+    open suspend fun extractText(uri: Uri): Result<String> {
         return try {
             val image = InputImage.fromFilePath(context, uri)
             val result = recognizer.process(image).await()
@@ -22,7 +22,7 @@ class TextRecognitionService(private val context: Context) {
         }
     }
 
-    suspend fun extractQuestionAndOptions(uri: Uri): Result<OcrResult> {
+    open suspend fun extractQuestionAndOptions(uri: Uri): Result<OcrResult> {
         return try {
             val image = InputImage.fromFilePath(context, uri)
             val result = recognizer.process(image).await()
