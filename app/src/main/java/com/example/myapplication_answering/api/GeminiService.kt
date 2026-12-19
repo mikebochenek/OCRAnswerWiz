@@ -4,9 +4,9 @@ import android.util.Log
 import com.example.myapplication_answering.BuildConfig
 import com.google.ai.client.generativeai.GenerativeModel
 
-open class GeminiService {
+open class GeminiService(private val modelName: String = "gemini-3.5-flash-lite") {
     private val generativeModel = GenerativeModel(
-        modelName = "gemini-3.5-flash-lite",
+        modelName = modelName,
         apiKey = BuildConfig.GEMINI_API_KEY
     )
 

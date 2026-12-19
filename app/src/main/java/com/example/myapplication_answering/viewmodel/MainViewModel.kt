@@ -27,7 +27,7 @@ import java.util.Locale
 
 class MainViewModel(
     application: Application,
-    private val geminiService: GeminiService = GeminiService(),
+    geminiService: GeminiService = GeminiService(),
     private val textRecognitionService: TextRecognitionService = TextRecognitionService(application)
 ) : AndroidViewModel(application) {
     private val sharedPreferences = application.getSharedPreferences("ocr_prefs", Context.MODE_PRIVATE)
@@ -40,6 +40,23 @@ class MainViewModel(
 
     private val _answerCount = MutableStateFlow(sharedPreferences.getInt(KEY_SUCCESSFUL_ANSWERS_COUNT, 0))
     val answerCount: StateFlow<Int> = _answerCount.asStateFlow()
+
+    private val _selectedModel = MutableStateFlow(
+        sharedPreferences.getString(KEY_SELECTED_MODEL, "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
+    )
+    val selectedModel: StateFlow<String> = _selectedModel.asStateFlow()
+
+    private var activeGeminiService: GeminiService = if (geminiService::class == GeminiService::class) {
+        GeminiService(_selectedModel.value)
+    } else {
+        geminiService
+    }
+
+    fun setModel(modelName: String) {
+        _selectedModel.value = modelName
+        sharedPreferences.edit().putString(KEY_SELECTED_MODEL, modelName).apply()
+        activeGeminiService = GeminiService(modelName)
+    }
 
     private val _elapsedTimeSeconds = MutableStateFlow(0L)
     val elapsedTimeSeconds: StateFlow<Long> = _elapsedTimeSeconds.asStateFlow()
@@ -54,6 +71,7 @@ class MainViewModel(
         private const val KEY_SUCCESSFUL_ANSWERS_COUNT = "successful_answers_count"
         private const val KEY_TRACKED_ANSWERS_COUNT = "tracked_answers_count"
         private const val KEY_TOTAL_RESPONSE_TIME_MS = "total_response_time_ms"
+        private const val KEY_SELECTED_MODEL = "selected_model"
     }
 
     private fun calculateInitialAverage(): String {
@@ -181,7 +199,7 @@ class MainViewModel(
 
         geminiJob = viewModelScope.launch {
             try {
-                val geminiResult = geminiService.getAnswer(result.question, result.options)
+                val geminiResult = activeGeminiService.getAnswer(result.question, result.options)
                 val durationMs = System.currentTimeMillis() - startTimeMs
                 timerJob?.cancel()
 

@@ -63,6 +63,7 @@ fun MainScreen(viewModel: MainViewModel) {
     val answerCount by viewModel.answerCount.collectAsStateWithLifecycle()
     val elapsedSeconds by viewModel.elapsedTimeSeconds.collectAsStateWithLifecycle()
     val averageResponseTime by viewModel.averageResponseTime.collectAsStateWithLifecycle()
+    val selectedModel by viewModel.selectedModel.collectAsStateWithLifecycle()
 
     val navigator = rememberListDetailPaneScaffoldNavigator<Nothing>()
 
@@ -162,6 +163,11 @@ fun MainScreen(viewModel: MainViewModel) {
                         AppStatusCard(
                             answerCount = answerCount,
                             averageResponseTime = averageResponseTime
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        ModelSelector(
+                            selectedModel = selectedModel,
+                            onModelSelected = { model -> viewModel.setModel(model) }
                         )
                         Spacer(modifier = Modifier.height(16.dp))
 
@@ -616,6 +622,57 @@ fun AppStatusCard(
                     text = com.example.myapplication_answering.BuildConfig.BUILD_TIME,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ModelSelector(
+    selectedModel: String,
+    onModelSelected: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val models = listOf(
+        "gemini-3.5-flash-lite",
+        "gemini-2.0-flash",
+        "gemini-1.5-flash",
+        "gemini-1.5-pro"
+    )
+    var expanded by remember { mutableStateOf(false) }
+
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = !expanded },
+        modifier = modifier.fillMaxWidth()
+    ) {
+        OutlinedTextField(
+            value = selectedModel,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text("Gemini Model") },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier
+                .menuAnchor(MenuAnchorType.PrimaryNotEditable, true)
+                .fillMaxWidth(),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+            )
+        )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            models.forEach { model ->
+                DropdownMenuItem(
+                    text = { Text(model) },
+                    onClick = {
+                        onModelSelected(model)
+                        expanded = false
+                    }
                 )
             }
         }
