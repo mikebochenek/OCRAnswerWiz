@@ -25,7 +25,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-class MainViewModel(
+class MainViewModel @JvmOverloads constructor(
     application: Application,
     geminiService: GeminiService = GeminiService(),
     private val textRecognitionService: TextRecognitionService = TextRecognitionService(application)
