@@ -149,4 +149,19 @@ class MainViewModelTest {
         assertTrue(viewModel.averageResponseTime.value != "N/A")
         assertTrue(viewModel.averageResponseTime.value.endsWith("s"))
     }
+
+    @Test
+    fun requestTimeout_setsErrorState() = runTest(testDispatcher) {
+        val fakeService = FakeGeminiService(delayMs = 35_000L)
+        val viewModel = MainViewModel(app, fakeService)
+
+        viewModel.retryWithResultForTesting(sampleResult)
+
+        advanceTimeBy(30_500L)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val uiState = viewModel.uiState.value
+        assertTrue(uiState is MainViewModel.UiState.Error)
+        assertEquals("Request timed out", (uiState as MainViewModel.UiState.Error).message)
+    }
 }

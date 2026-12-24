@@ -17,12 +17,14 @@ import androidx.work.workDataOf
 import com.example.myapplication_answering.worker.ImageUploadWorker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import java.util.Locale
 
 class MainViewModel @JvmOverloads constructor(
@@ -199,7 +201,9 @@ class MainViewModel @JvmOverloads constructor(
 
         geminiJob = viewModelScope.launch {
             try {
-                val geminiResult = activeGeminiService.getAnswer(result.question, result.options)
+                val geminiResult = withTimeout(30_000L) {
+                    activeGeminiService.getAnswer(result.question, result.options)
+                }
                 val durationMs = System.currentTimeMillis() - startTimeMs
                 timerJob?.cancel()
 
@@ -210,6 +214,9 @@ class MainViewModel @JvmOverloads constructor(
                 }.onFailure { error ->
                     _uiState.value = UiState.Error(error.message ?: "Gemini error", result)
                 }
+            } catch (e: TimeoutCancellationException) {
+                timerJob?.cancel()
+                _uiState.value = UiState.Error("Request timed out", result)
             } catch (e: CancellationException) {
                 timerJob?.cancel()
                 _uiState.value = UiState.Error("Request cancelled by user", result)
