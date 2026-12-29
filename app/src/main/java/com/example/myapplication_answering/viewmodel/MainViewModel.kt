@@ -3,7 +3,10 @@ package com.example.myapplication_answering.viewmodel
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.myapplication_answering.api.GeminiService
 import com.example.myapplication_answering.ocr.OcrResult
 import com.example.myapplication_answering.ocr.TextRecognitionService
@@ -74,6 +77,13 @@ class MainViewModel @JvmOverloads constructor(
         private const val KEY_TRACKED_ANSWERS_COUNT = "tracked_answers_count"
         private const val KEY_TOTAL_RESPONSE_TIME_MS = "total_response_time_ms"
         private const val KEY_SELECTED_MODEL = "selected_model"
+
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val application = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as Application
+                MainViewModel(application)
+            }
+        }
     }
 
     private fun calculateInitialAverage(): String {

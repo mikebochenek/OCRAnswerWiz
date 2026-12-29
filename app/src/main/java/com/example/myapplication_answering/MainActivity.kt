@@ -20,7 +20,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             OCRAnswerWizTheme {
                 val backStack = rememberNavBackStack(Destination.Home)
-                val viewModel: MainViewModel = viewModel()
+                val viewModel: MainViewModel = viewModel(factory = MainViewModel.Factory)
                 
                 NavDisplay(
                     backStack = backStack,
